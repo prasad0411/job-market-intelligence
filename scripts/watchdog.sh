@@ -45,6 +45,33 @@ JOBS=(
     "retry_simplify|scripts/retry_simplify|108000"
 )
 
+# Not every failure is worth retrying.
+classify_failure() {
+    local name=$1
+    local newest tail_txt
+    newest=$(ls -t "$LOCAL/cron_logs/${name}_"*.log 2>/dev/null | head -1)
+    [[ -z "$newest" ]] && { echo "unknown"; return; }
+    tail_txt=$(tail -40 "$newest" 2>/dev/null)
+    case "$tail_txt" in
+        *"token expired"*|*"invalid_grant"*|*"API_KEY_INVALID"*|\
+        *"401 Unauthorized"*|*"403 Forbidden"*|*"No such file or directory"*|\
+        *"ModuleNotFoundError"*|*"SyntaxError"*|*"ImportError"*)
+            echo "unfixable" ;;
+        *"ReadTimeout"*|*"ConnectionError"*|*"Max retries"*|*"429"*|\
+        *"503"*|*"Connection reset"*)
+            echo "transient" ;;
+        *)  echo "unknown" ;;
+    esac
+}
+
+failure_summary() {
+    local name=$1 newest
+    newest=$(ls -t "$LOCAL/cron_logs/${name}_"*.log 2>/dev/null | head -1)
+    [[ -z "$newest" ]] && { echo "no log"; return; }
+    grep -hoE "token expired[^\"]*|API_KEY_INVALID|No such file or directory|ModuleNotFoundError: [^ ]*|401 Unauthorized|403 Forbidden" \
+        "$newest" 2>/dev/null | tail -1 || echo "exit $EXIT_CODE, see the log"
+}
+
 auto_fix_pycache() {
     find "$BASE_DIR/scripts/__pycache__" "$BASE_DIR/outreach/__pycache__" "$BASE_DIR/aggregator/__pycache__" \
          -name "*.pyc" -mtime +1 -delete 2>/dev/null
@@ -79,11 +106,44 @@ for JOB_DEF in "${JOBS[@]}"; do
 
     if [[ "$EXIT_CODE" != "0" && "$EXIT_CODE" != "?" ]]; then
         FAILURES=$((FAILURES + 1))
-        log "  ⚠ FAILED — auto-fixing and re-running job directly"
-        alert "$HEALTH_NAME failed (exit $EXIT_CODE) — re-running"
-        auto_fix_pycache
-        sleep 2
-        bash "$SCRIPTS/cron_runner.sh" "$CRON_MODULE" >> "$LOG" 2>&1 &
+        KIND=$(classify_failure "$HEALTH_NAME")
+        ATT_FILE="$LOCAL/retry_attempts_${HEALTH_NAME}"
+        ATTEMPTS=$(cat "$ATT_FILE" 2>/dev/null || echo 0)
+
+        if [[ "$KIND" == "unfixable" ]]; then
+            # An expired credential, a missing file or a bad import does
+            # not heal by running again. The MS token died at 15:12 on
+            # 27 Nov and this re-ran process_bounces 68 times. Alert once,
+            # then stay quiet until a human fixes it.
+            FLAG="$LOCAL/needs_human_${HEALTH_NAME}"
+            if [[ ! -f "$FLAG" ]]; then
+                log "  ⛔ NEEDS A HUMAN — $(failure_summary "$HEALTH_NAME")"
+                alert "$HEALTH_NAME needs you: $(failure_summary "$HEALTH_NAME")"
+                date +%s > "$FLAG"
+            else
+                log "  ⛔ still broken, waiting for a human (alerted $(( (NOW - $(cat "$FLAG")) / 3600 ))h ago)"
+            fi
+        elif [[ "$ATTEMPTS" -ge 5 ]]; then
+            log "  ⚠ gave up after $ATTEMPTS retries ($KIND)"
+            alert "$HEALTH_NAME failed $ATTEMPTS times - giving up"
+        else
+            # Back off: retry on attempt 1, 2, 4, 8... not every 30 min.
+            DUE=1
+            [[ "$ATTEMPTS" -gt 0 ]] && DUE=$(( ATTEMPTS % 2 ))
+            if [[ "$ATTEMPTS" -le 1 ]] || [[ "$DUE" -eq 0 ]]; then
+                log "  ⚠ $KIND failure — retry $((ATTEMPTS + 1)) of 5"
+                auto_fix_pycache
+                sleep 2
+                bash "$SCRIPTS/cron_runner.sh" "$CRON_MODULE" >> "$LOG" 2>&1 &
+            else
+                log "  ⚠ $KIND failure — backing off, attempt $ATTEMPTS"
+            fi
+            echo $((ATTEMPTS + 1)) > "$ATT_FILE"
+        fi
+    else
+        # a clean run clears both the counter and the human flag
+        rm -f "$LOCAL/retry_attempts_${HEALTH_NAME}" \
+              "$LOCAL/needs_human_${HEALTH_NAME}" 2>/dev/null
     fi
 
     if [[ $FILE_AGE -gt $MAX_AGE ]]; then
