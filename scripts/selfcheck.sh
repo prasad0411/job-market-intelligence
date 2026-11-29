@@ -84,6 +84,13 @@ if [[ -f "$BASE/scripts/consistency_check.py" ]]; then
     fi
 fi
 
+# .local grows with every run: 116 MB of snapshots up to 111 days old by
+# 29 Nov, none of it read after a few days.
+if [[ -f "$BASE/scripts/prune_local.py" ]]; then
+    python3 "$BASE/scripts/prune_local.py" --apply >> "$LOG" 2>&1 \
+        && say "prune: done" || say "prune: FAILED - see $LOG"
+fi
+
 # ── 5. scheduler alive ──────────────────────────────────────────────────────
 # Captured first rather than piped: grep -q exits on the first match, which
 # sends SIGPIPE to launchctl, and with pipefail the pipeline then reports

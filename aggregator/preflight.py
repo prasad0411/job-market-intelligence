@@ -304,6 +304,8 @@ def check_orphaned_modules():
              "rank_by_sponsorship",
              # Run daily by selfcheck.sh.
              "consistency_check",
+             # Run daily by selfcheck.sh.
+             "prune_local",
              # Run by hand; nothing imports it.
              "count_applied"}
 

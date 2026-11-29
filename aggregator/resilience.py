@@ -221,6 +221,19 @@ RETRYABLE_TEXT = (
     "remote end closed", "eof occurred",
 )
 
+# The machine had no network at all. These were missing from the list
+# above, so "No route to host" was not even classed as retryable: the
+# aggregator hit it at 10:33 on 29 Nov and hung for two hours.
+#
+# An outage has duration. Three tries over 15 seconds samples the same bad
+# moment three times, which is why a wake-up from sleep failed every job
+# running at that instant. These get a window measured in minutes.
+NETWORK_DOWN_TEXT = (
+    "no route to host", "nodename nor servname", "failed to resolve",
+    "name resolution", "network is unreachable", "no address associated",
+    "max retries exceeded", "nameresolutionerror",
+)
+
 # Never retried: the next attempt fails the same way.
 FATAL_TEXT = (
     "permission", "forbidden", "not found", "404", "401", "403",
@@ -228,8 +241,18 @@ FATAL_TEXT = (
 )
 
 
+def is_network_down(exc):
+    """True when the machine had no usable network, not when a server said no."""
+    s = str(exc).lower()
+    if any(f in s for f in FATAL_TEXT):
+        return False
+    return any(t in s for t in NETWORK_DOWN_TEXT)
+
+
 def is_retryable(exc):
     s = str(exc).lower()
+    if any(t in s for t in NETWORK_DOWN_TEXT) and not any(f in s for f in FATAL_TEXT):
+        return True
     if any(f in s for f in FATAL_TEXT):
         return False
     if any(t in s for t in RETRYABLE_TEXT):
@@ -237,7 +260,7 @@ def is_retryable(exc):
     return isinstance(exc, RETRYABLE_TYPES)
 
 
-def retry_call(fn, *args, attempts=4, base=2.0, cap=30.0, label=None, **kwargs):
+def retry_call(fn, *args, attempts=6, base=2.0, cap=30.0, label=None, **kwargs):
     """Call fn with backoff on transient failure.
 
     Raises the last exception when attempts run out. Returning None on
@@ -254,7 +277,13 @@ def retry_call(fn, *args, attempts=4, base=2.0, cap=30.0, label=None, **kwargs):
                 raise
             # jitter, so concurrent workers do not retry in lockstep and
             # re-trigger the limit they are backing off from
-            delay = min(cap, base ** (i + 1)) * (0.5 + random.random())
+            # A no-network failure waits minutes, not seconds: WiFi after a
+            # wake takes that long to come back, and the old 2, 4, 8 second
+            # ladder gave up before it did.
+            if is_network_down(e):
+                delay = min(60.0, 8.0 * (2 ** i)) * (0.7 + 0.6 * random.random())
+            else:
+                delay = min(cap, base ** (i + 1)) * (0.5 + random.random())
             logging.warning("%s failed (%s), retry %d/%d in %.1fs",
                             label, str(e)[:80], i + 1, attempts - 1, delay)
             time.sleep(delay)
