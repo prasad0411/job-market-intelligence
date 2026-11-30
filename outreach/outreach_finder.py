@@ -1278,7 +1278,11 @@ class Finder:
         return r
 
     def _req(self, method, url, **kw):
-        kw.setdefault("timeout", API_TIMEOUT)
+        # setdefault only fills a MISSING key, so a caller passing
+        # timeout=None kept None and the socket blocked forever. This
+        # is the same flaw that let a Sheets read hang for 45,873s.
+        if kw.get("timeout") is None or kw.get("timeout") == 0:
+            kw["timeout"] = API_TIMEOUT
         for i in range(API_RETRIES):
             try:
                 resp = requests.request(method, url, **kw)

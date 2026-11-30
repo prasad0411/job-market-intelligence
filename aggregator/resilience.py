@@ -474,7 +474,16 @@ def install_session_timeout(default=60.0):
         return False
 
     def request(self, method, url, *a, **kw):
-        kw.setdefault("timeout", default)
+        # setdefault only fills a MISSING key. gspread passes
+        # timeout=self.timeout and that defaults to None, so the key was
+        # always present and this had never once fired: every Sheets call
+        # ran with no timeout and could block forever. An outreach run sat
+        # in a single SSL read for 45,873s on 29 Nov.
+        #
+        # socket.setdefaulttimeout does not save this either: urllib3 calls
+        # sock.settimeout(None) explicitly, which overrides the global.
+        if kw.get("timeout") is None or kw.get("timeout") == 0:
+            kw["timeout"] = default
         return orig(self, method, url, *a, **kw)
 
     request._timeout_injected = True

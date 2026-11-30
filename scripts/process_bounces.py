@@ -74,7 +74,9 @@ def _graph_request(method, url, **kw):
     response from graph.microsoft.com failed the whole run. 24 of 85 runs
     in 48 hours died on exactly this, always in _get_folder_id.
     """
-    kw.setdefault("timeout", 30)
+    # setdefault only fills a MISSING key: timeout=None stayed None.
+    if kw.get("timeout") is None or kw.get("timeout") == 0:
+        kw["timeout"] = 30
     for attempt in range(3):
         try:
             return getattr(_req, method)(url, **kw)
