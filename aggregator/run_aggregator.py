@@ -1133,6 +1133,9 @@ class UnifiedJobAggregator:
 
         logging.info(f"SUMMARY: {added_valid} valid, {added_discarded} discarded")
         self._log_run_to_db(added_valid, added_discarded, elapsed)
+        # Repair BEFORE ranking: archiving rows changes the numbering
+        # that the ranker then rewrites.
+        self._repair_after_write(added_valid)
         self._rank_after_write(added_valid)
 
         # ── Cumulative metrics tracking ──
@@ -1152,6 +1155,38 @@ class UnifiedJobAggregator:
             print(f"  📊 {_metrics.summary()}")
         except Exception as _me:
             logging.warning(f"Metrics recording failed: {_me}")
+
+    def _repair_after_write(self, added_valid):
+        """Fix the handful of rows every collection leaves needing it.
+
+        The consistency check reported these and a human cleared them by
+        hand after each run: a Job Type the gate disagrees with, a Job ID
+        sitting unread in the URL, a junk title from a board error page, a
+        duplicate. Always the same four operations, so they run here.
+
+        auto_repair only touches rows whose Status is "Not Applied", moves
+        rather than deletes, snapshots first, and refuses outright if more
+        than 120 rows would be archived. Failure never fails the run.
+        """
+        if not added_valid:
+            return
+        try:
+            import subprocess
+            import sys as _s
+            _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            r = subprocess.run(
+                [_s.executable, os.path.join(_root, "scripts", "auto_repair.py"),
+                 "--apply"],
+                capture_output=True, text=True, timeout=300, cwd=_root)
+            if r.returncode == 0:
+                for line in (r.stdout or "").splitlines():
+                    if "corrections" in line or "archived" in line:
+                        logging.info("auto-repair: %s", line.strip())
+            else:
+                logging.warning("auto-repair exited %d: %s",
+                                r.returncode, (r.stderr or "")[:200])
+        except Exception as e:
+            logging.warning("auto-repair skipped: %s", e)
 
     def _rank_after_write(self, added_valid):
         """Order the unapplied rows by sponsorship, right after a write.

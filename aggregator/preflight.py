@@ -308,6 +308,8 @@ def check_orphaned_modules():
              "prune_local",
              # Run by hand; not scheduled.
              "stress_test",
+             # Run after every aggregator write.
+             "auto_repair",
              # Run by hand; nothing imports it.
              "count_applied"}
 
