@@ -68,6 +68,10 @@ _COMPILED_SPONSORSHIP_PATTERNS = [
 ]
 
 _TITLE_CLEAN_PATTERN = re.compile(r"\s*[\(\[].+?[\)\]]|\s*\([^)]*$|\s*\[[^\]]*$")
+_SEASONY = re.compile(
+    r"(spring|summer|fall|autumn|winter|january|jan)\s*(?:20)?\d{2}"
+    r"|(?:20)?\d{2}\s*(spring|summer|fall|autumn|winter)", re.I)
+_LEADING_PUNCT = re.compile(r"^[\s:,\-\u2013\u2014|]+")
 _INTERNISH_CLEAN = re.compile(
     r"\b(intern|interns|internship|internships|co[\s-]*ops?"
     r"|summer\s+analyst|future\s+talent)\b", re.I)
@@ -491,7 +495,16 @@ class TitleProcessor:
                 r"|junior|staff|principal|lead|associate)$",
                 title.split(":")[0].split(" - ")[0].split(" \u2013 ")[0].strip(),
                 _prefix_re.I)
-            if any(w in _remainder.lower() for w in _job_words) and not _role_prefix:
+            # A prefix containing a job word is not a company either.
+            # _role_prefix only caught a prefix that was a SINGLE role word,
+            # so "Software Engineer: Intern" kept "Intern" and threw the
+            # role away, and "DevOps Engineer: Co-op" became "DevOps
+            # Engineer: Co". A company name does not contain "engineer".
+            _prefix_text = (title.split(":")[0].split(" - ")[0]
+                            .split(" \u2013 ")[0].strip().lower())
+            _prefix_has_job_word = any(w in _prefix_text for w in _job_words)
+            if (any(w in _remainder.lower() for w in _job_words)
+                    and not _role_prefix and not _prefix_has_job_word):
                 title = _remainder
 
         # Strip duration suffixes: "- 4 months", "- 12 weeks", "(8 months)"
@@ -541,7 +554,21 @@ class TitleProcessor:
         # Strip leading ATS codes like "F1138 " at start of title
         title = _re_title.sub(r"^[A-Z]\d{3,5}\s+", "", title).strip()
 
-        title = _TITLE_CLEAN_PATTERN.sub("", title)
+        # A bracket on an internship can hold the one fact that decides
+        # whether the role is possible at all: a stress run on 30 Nov found
+        # "Software Engineer Intern (Summer 2027)" cleaned to "Software
+        # Engineer Intern", so the term gate never saw the season and the
+        # row was kept. Keep brackets that name a season on an internship;
+        # strip every other bracket as before.
+        if _INTERNISH_CLEAN.search(title):
+            title = _TITLE_CLEAN_PATTERN.sub(
+                lambda m: m.group(0) if _SEASONY.search(m.group(0)) else "",
+                title)
+        else:
+            title = _TITLE_CLEAN_PATTERN.sub("", title)
+        # Stripping can leave a leading ":" or "-", which made cleaning
+        # non-idempotent: clean(clean(x)) differed from clean(x).
+        title = _LEADING_PUNCT.sub("", title).strip()
         # For an internship the season and year decide whether the role is
         # possible at all, so stripping them hides the fact from the term
         # gate. "Warranty / Process Co - Op - Summer 2027" was cleaned to

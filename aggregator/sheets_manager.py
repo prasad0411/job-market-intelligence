@@ -89,6 +89,20 @@ def _cb_fail():
         _SHEETS_CB.record_failure()
 
 
+def _safe_uri(value, fallback="https://www.google.com/search"):
+    """A URI Google will accept, or a harmless fallback.
+
+    Google rejects the WHOLE batch when one link is malformed: three rows
+    held "NA", "e" and a backtick, and every aggregator run died on
+    "TextFormat.link.uri must be a valid URI" until they were found. One
+    bad cell should not fail 200 good ones.
+    """
+    v = (value or "").strip()
+    if v.startswith(("http://", "https://")) and " " not in v and len(v) < 2000:
+        return v
+    return fallback
+
+
 class SheetsManager:
     def __init__(self):
         scope = [
@@ -663,7 +677,7 @@ class SheetsManager:
                                 {
                                     "userEnteredValue": {"stringValue": row[5]},
                                     "textFormatRuns": [
-                                        {"startIndex": 0, "format": {"link": {"uri": row[5]}}}
+                                        {"startIndex": 0, "format": {"link": {"uri": _safe_uri(row[5])}}}
                                     ],
                                 }
                             ]
@@ -750,7 +764,7 @@ class SheetsManager:
                                 {
                                     "userEnteredValue": {"stringValue": row[5]},
                                     "textFormatRuns": [
-                                        {"startIndex": 0, "format": {"link": {"uri": row[5]}}}
+                                        {"startIndex": 0, "format": {"link": {"uri": _safe_uri(row[5])}}}
                                     ],
                                 }
                             ]

@@ -306,6 +306,8 @@ def check_orphaned_modules():
              "consistency_check",
              # Run daily by selfcheck.sh.
              "prune_local",
+             # Run by hand; not scheduled.
+             "stress_test",
              # Run by hand; nothing imports it.
              "count_applied"}
 
