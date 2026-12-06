@@ -26,22 +26,11 @@ DIGEST_TO = "prasadckanade@gmail.com"
 
 
 def _get_token():
-    import msal
-    cache = msal.SerializableTokenCache()
-    if os.path.exists(MS_TOKEN_FILE):
-        cache.deserialize(open(MS_TOKEN_FILE).read())
-    app = msal.PublicClientApplication(MS_CLIENT_ID, authority=MS_AUTHORITY, token_cache=cache)
-    accts = app.get_accounts()
-    result = app.acquire_token_silent(MS_SCOPES, account=accts[0]) if accts else None
-    if not result or "access_token" not in result:
-        raise Exception("MS token expired")
-    if cache.has_state_changed:
-        import fcntl as _fcntl
-        with open(MS_TOKEN_FILE + ".lock", "w") as _lf:
-            _fcntl.flock(_lf, _fcntl.LOCK_EX)
-            open(MS_TOKEN_FILE, "w").write(cache.serialize())
-            _fcntl.flock(_lf, _fcntl.LOCK_UN)
-    return result["access_token"]
+    # Was a hand-written copy with no retry and no bound: on 6 Dec it
+    # sat in acquire_token_silent for 1,804s of ACTIVE time and the
+    # run never finished. Six other copies had the same hole.
+    from aggregator.ms_auth import get_ms_token
+    return get_ms_token()
 
 
 def _source_quality_stats():
