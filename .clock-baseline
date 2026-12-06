@@ -1,0 +1,34 @@
+# Approved wall-clock uses. A duration measured with a
+# clock that counts sleep is a bug ONLY when it measures
+# how long something RAN. A cache TTL, a cooldown or a
+# calendar age is wall-clock on purpose.
+# Regenerate deliberately; never to silence a new finding.
+aggregator/circuit_breaker.py:58  # if time.time() - self.last_failure_time >= self.reset_timeou
+aggregator/extractors.py:121  # if time.time() - entry.get("ts", 0) > _HTTP_CACHE_TTL:
+aggregator/extractors.py:291  # wait = _MIN_DOMAIN_INTERVAL - (time.time() - last)
+aggregator/extractors.py:927  # age_days = (_t.time() - _os.path.getmtime(_cf)) / 86400
+aggregator/extractors.py:1216  # age = _t.time() - _os.path.getmtime(cookie_file)
+aggregator/extractors.py:1875  # keep = v.get("ts", time.time()) > time.time() - 30*86400
+aggregator/h1b_sponsors.py:93  # age = (time.time() - os.path.getmtime(CACHE)) / 86400.0
+aggregator/resilience.py:414  # wall = time.time() - self.wall_start
+aggregator/run_aggregator.py:765  # _lock_age = time.time() - os.path.getmtime(_lock_file)
+aggregator/wal.py:192  # cutoff = time.time() - (max_age_days * 86400)
+outreach/brain.py:393  # if time.time() - entry.get("ts", 0) > 7 * 86400:
+outreach/brain.py:471  # recent = [t for t in vel if time.time() - t < 30 * 86400]
+outreach/brain.py:674  # if last and time.time() - last < 6 * 3600:
+outreach/brain.py:688  # if last and time.time() - last < 6 * 3600:
+outreach/brain.py:807  # if time.time() - entry.get("ts", 0) > 90 * 86400:
+outreach/brain.py:845  # cutoff = time.time() - 90 * 86400
+outreach/brain.py:851  # if time.time() - getattr(self, "_last_jid_save", 0) > 60:
+outreach/brain.py:1146  # distinct_recent = len([t for t in vel if time.time() - t < 3
+outreach/outreach_config.py:401  # datetime.datetime.now()
+outreach/outreach_verifier.py:430  # age_days = (datetime.datetime.now() - confirmed_date).days
+scripts/cleanup_not_applied.py:870  # days_since = (datetime.datetime.now() - last_backup).days
+scripts/discarded_auditor.py:312  # if (datetime.now() - _age_date).days > 60:
+scripts/doctor.py:110  # return (datetime.datetime.now()
+scripts/doctor.py:134  # _quiet_min = (time.time() - os.path.getmtime(path)) / 60.0
+scripts/morning_check.py:46  # cutoff = time.time() - hours * 3600
+scripts/send_scheduled.py:414  # return (datetime.datetime.now() - datetime.datetime.fromisof
+tests/test_wal.py:118  # old_time = os.path.getmtime(path) - (10 * 86400)
+aggregator/run_aggregator.py:1052  # display only: sits beside started_at/finished_at, which are wall
+aggregator/run_aggregator.py:1129  # display only: the CLOCK line already reports wall, active, cpu, slept

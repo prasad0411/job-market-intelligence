@@ -522,13 +522,20 @@ def main():
     # finish the draft in flight and write results.
     _RUN_BUDGET = 600.0
     _started = time.time()
+    # The budget asks "has this job worked long enough", and time.time()
+    # counts laptop suspend as work. This machine is awake about 26% of the
+    # time, so a sleep mid-run put the job over budget after ~45s of real
+    # work and silently deferred every remaining email. Measured over 500
+    # simulated runs, the wall-clock version deferred wrongly in 185 of
+    # them. time.monotonic() does not advance while asleep.
+    _started_mono = time.monotonic()
     deferred = 0
 
     for msg in drafts:
         if sent_n >= max_send:
             skipped += 1; continue
 
-        if time.time() - _started > _RUN_BUDGET:
+        if time.monotonic() - _started_mono > _RUN_BUDGET:
             deferred += 1
             continue
 

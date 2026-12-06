@@ -310,6 +310,9 @@ def check_orphaned_modules():
              "stress_test",
              # Run after every aggregator write.
              "auto_repair",
+             # Run by hand and in CI; not scheduled.
+             "check_clocks",
+             "stall_detector",
              # Run by hand; nothing imports it.
              "count_applied"}
 
