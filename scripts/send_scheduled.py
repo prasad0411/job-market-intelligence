@@ -116,24 +116,10 @@ COLD_EMAILING_FOLDER = "Cold Emailing"
 # ── auth ──────────────────────────────────────────────────────────────────────
 
 def _get_token():
-    import msal
-    cache = msal.SerializableTokenCache()
-    if os.path.exists(MS_TOKEN_FILE):
-        cache.deserialize(open(MS_TOKEN_FILE).read())
-    app = msal.PublicClientApplication(MS_CLIENT_ID, authority=MS_AUTHORITY, token_cache=cache)
-    accts = app.get_accounts()
-    result = app.acquire_token_silent(MS_SCOPES, account=accts[0]) if accts else None
-    if not result or "access_token" not in result:
-        raise Exception("MS token expired — run: python3 scripts/test_ms_auth.py")
-    if cache.has_state_changed:
-        # File lock prevents race condition when multiple jobs refresh token simultaneously
-        import fcntl as _fcntl
-        with open(MS_TOKEN_FILE + ".lock", "w") as _lf:
-            _fcntl.flock(_lf, _fcntl.LOCK_EX)
-            open(MS_TOKEN_FILE, "w").write(cache.serialize())
-            _fcntl.flock(_lf, _fcntl.LOCK_UN)
-            _fcntl.flock(_lf, _fcntl.LOCK_UN)
-    return result["access_token"]
+    # Was one of seven hand-written copies, six of them with no retry
+    # and no bound. The copy in nightly_digest hung 1,804s on 6 Dec.
+    from aggregator.ms_auth import get_ms_token
+    return get_ms_token()
 
 # ── folder helpers ────────────────────────────────────────────────────────────
 
