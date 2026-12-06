@@ -157,7 +157,22 @@ class Mailer:
             if not accounts:
                 self._alert_token_expired("No accounts in token cache")
                 return
-            result = app.acquire_token_silent(MS_SCOPES, account=accounts[0])
+            # Three attempts on a NETWORK failure only. An expired refresh
+            # token returns a result with no access_token rather than
+            # raising, and falls through to the recovery path below, which
+            # is why this is not replaced wholesale by get_ms_token().
+            result, _retry_silent = None, True
+            for _attempt in range(3):
+                try:
+                    result = app.acquire_token_silent(
+                        MS_SCOPES, account=accounts[0])
+                    break
+                except Exception as _e:
+                    if _attempt == 2:
+                        log.warning("MS token fetch failed after 3 "
+                                    "attempts: %s", _e)
+                        raise
+                    __import__("time").sleep(3 * (_attempt + 1))
             if result and "access_token" in result:
                 self._ms_access_token = result["access_token"]
                 self._ms_token_acquired_at = __import__("time").time()
