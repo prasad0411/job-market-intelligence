@@ -311,6 +311,7 @@ def check_orphaned_modules():
              # Run after every aggregator write.
              "auto_repair",
              # Run by hand and in CI; not scheduled.
+             "uscis_h1b",
              "check_clocks",
              "stall_detector",
              # Run by hand; nothing imports it.

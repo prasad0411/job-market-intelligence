@@ -28,7 +28,7 @@ scripts/discarded_auditor.py:312  # if (datetime.now() - _age_date).days > 60:
 scripts/doctor.py:110  # return (datetime.datetime.now()
 scripts/doctor.py:134  # _quiet_min = (time.time() - os.path.getmtime(path)) / 60.0
 scripts/morning_check.py:46  # cutoff = time.time() - hours * 3600
-scripts/send_scheduled.py:414  # return (datetime.datetime.now() - datetime.datetime.fromisof
 tests/test_wal.py:118  # old_time = os.path.getmtime(path) - (10 * 86400)
 aggregator/run_aggregator.py:1052  # display only: sits beside started_at/finished_at, which are wall
 aggregator/run_aggregator.py:1129  # display only: the CLOCK line already reports wall, active, cpu, slept
+scripts/send_scheduled.py:400  # calendar age in days from an ISO timestamp

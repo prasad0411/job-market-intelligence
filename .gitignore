@@ -52,3 +52,5 @@ data_platform/dbt/target/
 data_platform/dbt/dbt_packages/
 data_platform/dbt/logs/
 data_platform/dbt/.user.yml
+data/*.csv
+.local/uscis_h1b.json
